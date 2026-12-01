@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign creator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app">
+  <h1>Sign creator</h1>
+  <div class="grid">
+    <section class="left">
+      <div class="seg" id="slotTabs" role="tablist" aria-label="Which sign"></div>
+      <div class="seg seg2" id="modeTabs" role="tablist" aria-label="Sign type"></div>
+      <div class="previewCard" id="previewCard"><div class="sheetHost" id="sheetHost"></div></div>
+      <div class="status" id="status" role="status"></div>
+    </section>
+    <aside class="card form">
+      <div id="slotForm"></div>
+      <hr>
+      <div class="row2">
+        <label class="fl">SHEETS
+          <input type="number" id="sheets" min="1" max="50" value="1" inputmode="numeric">
+        </label>
+        <label class="fl">SIGN SIZE
+          <select id="size">
+            <option value="large">Half sheet (8 x 5 in)</option>
+            <option value="small">3 x 5 tag (actual size)</option>
+          </select>
+        </label>
+      </div>
+      <label class="chk"><input type="checkbox" id="trim" checked> <b>Thin cut line</b> <span class="dim">(trim around each sign)</span></label>
+      <div class="btns">
+        <button type="button" class="primary" id="printBtn">Print</button>
+        <button type="button" class="ghost" id="clearBtn">Clear</button>
+      </div>
+      <p class="hint">Prints one 8.5 x 11 page per sheet: Sign 1 on the top half, Sign 2 on the bottom half. An empty sign is left blank.</p>
+      <a href="#" class="link" id="clearAll">Clear both signs</a>
+    </aside>
+  </div>
+</div>
+<div id="printArea" aria-hidden="true"></div>
+<style id="pageStyle">@page{size:8.5in 11in;margin:0}</style>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
