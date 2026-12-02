@@ -1,44 +1,98 @@
 (function () {
 'use strict';
-var CFG = Object.assign({ storeNumber: '705', footerLine: 'SAVE MORE BY TRADING IN YOUR USED GEAR', logoUrl: 'logo.png', logoWhiteUrl: 'logo-white.png' }, window.SIGN_CONFIG || {});
-var KEY = 'pias-sign-sheet-v1';
+var KEY = 'pias-sign-sheet-v2';          // current saved-signs key
+var OLD_KEYS = ['pias-sign-sheet-v1'];     // earlier versions (read once for migration, never trusted)
 var $ = function (s) { return document.querySelector(s); };
+function on(sel, ev, fn) { var el = $(sel); if (el) el.addEventListener(ev, fn); }
+
+/* ---------- on-page error message (so a failure is never silent) ---------- */
+function showErr(msg) {
+  try {
+    var box = document.getElementById('initError');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'initError';
+      box.style.cssText = 'background:#fff3cd;border:1px solid #e0b100;color:#5c4400;padding:8px 12px;margin:8px 0;border-radius:8px;font:13px/1.35 system-ui,Arial,sans-serif';
+      var app = document.getElementById('app') || document.body; app.insertBefore(box, app.firstChild);
+    }
+    box.innerHTML = '';
+    var t = document.createElement('span'); t.textContent = 'Something went wrong (' + msg + '). '; box.appendChild(t);
+    var a = document.createElement('a'); a.href = '#'; a.textContent = 'Reset saved signs and reload';
+    a.onclick = function (e) { e.preventDefault(); resetSaved(); location.reload(); };
+    box.appendChild(a);
+  } catch (e) {}
+}
+function resetSaved() { try { [KEY].concat(OLD_KEYS).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {} }
+window.addEventListener('error', function (e) { showErr(e && e.message ? e.message : 'script error'); });
+
+/* ---------- page skeleton (built here so an older or cached index.html can never leave the page blank) ---------- */
+function buildShell() {
+  var app = document.getElementById('app');
+  if (!app) { app = document.createElement('div'); app.id = 'app'; app.className = 'app'; document.body.insertBefore(app, document.body.firstChild); }
+  app.className = 'app';
+  app.innerHTML = "  <h1>Sign creator</h1>\n  <div class=\"grid\">\n    <section class=\"left\">\n      <div class=\"seg fmt\" id=\"fmtTabs\" role=\"tablist\" aria-label=\"Sign format\"></div>\n      <div class=\"seg\" id=\"slotTabs\" role=\"tablist\" aria-label=\"Which sign\"></div>\n      <div class=\"seg seg2\" id=\"modeTabs\" role=\"tablist\" aria-label=\"Sign type\"></div>\n      <div class=\"previewCard\" id=\"previewCard\"><div class=\"sheetHost\" id=\"sheetHost\"></div></div>\n      <div class=\"status\" id=\"status\" role=\"status\"></div>\n    </section>\n    <aside class=\"card form\">\n      <div id=\"slotForm\"></div>\n      <hr>\n      <label class=\"fl\">SHEETS\n        <input type=\"number\" id=\"sheets\" min=\"1\" max=\"50\" value=\"1\" inputmode=\"numeric\">\n      </label>\n      <label class=\"chk\"><input type=\"checkbox\" id=\"trim\" checked> <b>Thin cut line</b> <span class=\"dim\">(trim around each sign)</span></label>\n      <div class=\"btns\">\n        <button type=\"button\" class=\"primary\" id=\"printBtn\">Print</button>\n        <button type=\"button\" class=\"ghost\" id=\"clearBtn\">Clear</button>\n      </div>\n      <p class=\"hint\" id=\"hint\">Prints one 8.5 x 11 page per sheet: Sign 1 on the top half, Sign 2 on the bottom half. An empty sign is left blank.</p>\n      <a href=\"#\" class=\"link\" id=\"clearAll\">Clear all signs</a>\n      <br><a href=\"#\" class=\"link\" id=\"resetSaved\" style=\"font-weight:500\">Reset saved signs</a>\n    </aside>\n  </div>\n";
+  if (!document.getElementById('printArea')) { var pa = document.createElement('div'); pa.id = 'printArea'; pa.setAttribute('aria-hidden', 'true'); document.body.appendChild(pa); }
+  if (!document.getElementById('pageStyle')) { var ps = document.createElement('style'); ps.id = 'pageStyle'; ps.textContent = '@page{size:8.5in 11in;margin:0}'; document.head.appendChild(ps); }
+}
+buildShell();
 
 /* ---------------- state ---------------- */
+var CFG = Object.assign({ storeNumber: '705', footerLine: 'SAVE MORE BY TRADING IN YOUR USED GEAR', logoUrl: 'logo.png', logoWhiteUrl: 'logo-white.png' }, window.SIGN_CONFIG || {});
 function blankSlot() {
   return { mode: 'item', type: 'USED', sku: '', brand: '', model: '', f1: '', f2: '', f3: '', price: '', was: '', wasOn: false,
            headline: 'SALE', name: '', from: '', to: '' };
 }
+var HEADLINES = ['SALE', 'CLEARANCE', 'HOT DEAL', 'NEW LOW PRICE', 'SPECIAL'];
+function str(v, max) { return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max || 300) : ''; }
+function cleanSlot(raw) {          // field-by-field validation, anything odd falls back to the default
+  var d = blankSlot(), r = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  ['sku', 'brand', 'model', 'f1', 'f2', 'f3', 'price', 'was', 'name'].forEach(function (k) { d[k] = str(r[k]); });
+  d.mode = r.mode === 'sale' ? 'sale' : 'item';
+  d.type = r.type === 'NEW' ? 'NEW' : 'USED';
+  d.headline = HEADLINES.indexOf(r.headline) >= 0 ? r.headline : 'SALE';
+  d.wasOn = r.wasOn === true;
+  ['from', 'to'].forEach(function (k) { d[k] = /^\d{4}-\d\d-\d\d$/.test(r[k]) ? r[k] : ''; });
+  return d;
+}
 var FORMATS = { two: 2, four: 4 };   // two = Large sign (2 per sheet), four = 3x5 tag (4 per sheet)
 function blankSet(n) { var s = []; for (var i = 0; i < n; i++) s.push(blankSlot()); return { slots: s, active: 0 }; }
+function cleanSet(set, n, fallbackSlots) {
+  var src = (set && Array.isArray(set.slots)) ? set.slots : (Array.isArray(fallbackSlots) ? fallbackSlots : []);
+  var out = [];
+  for (var i = 0; i < n; i++) out.push(cleanSlot(src[i]));
+  var act = parseInt(set && set.active, 10);
+  return { slots: out, active: (act >= 0 && act < n) ? act : 0 };
+}
+function cleanSheets(v) { var n = parseInt(v, 10); return (n >= 1 && n <= 50) ? n : 1; }
 var state = { layout: 'two', sheets: 1, trim: true, sets: { two: blankSet(2), four: blankSet(4) } };
 // state.slots / state.active always mean "the signs on the tab you are looking at"
 Object.defineProperty(state, 'slots', { get: function () { return this.sets[this.layout].slots; }, set: function (v) { this.sets[this.layout].slots = v; }, enumerable: false });
 Object.defineProperty(state, 'active', { get: function () { return this.sets[this.layout].active; }, set: function (v) { this.sets[this.layout].active = v; }, enumerable: false });
-function nSlots() { return FORMATS[state.layout]; }
-function fixSet(set, n) {
-  var out = [];
-  for (var i = 0; i < n; i++) out.push(Object.assign(blankSlot(), (set && set.slots && set.slots[i]) || {}));
-  return { slots: out, active: Math.min(Math.max(parseInt(set && set.active, 10) || 0, 0), n - 1) };
+function nSlots() { return FORMATS[state.layout] || 2; }
+function loadState(readSaved) {
+  state.layout = 'two'; state.sheets = 1; state.trim = true; state.sets = { two: blankSet(2), four: blankSet(4) }; state.restored = false;
+  if (!readSaved) return;
+  var raw = null, saved = null, k;
+  try { raw = localStorage.getItem(KEY); } catch (e) { return; }
+  if (raw === null) { for (k = 0; k < OLD_KEYS.length && raw === null; k++) { try { raw = localStorage.getItem(OLD_KEYS[k]); } catch (e) {} } }
+  if (raw === null) return;
+  try { saved = JSON.parse(raw); } catch (e) { return; }
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
+  try {
+    var sets = (saved.sets && typeof saved.sets === 'object') ? saved.sets : null;
+    var next;
+    if (sets) {
+      next = { two: cleanSet(sets.two, 2), four: cleanSet(sets.four, 4) };
+    } else if (Array.isArray(saved.slots)) {      // older versions: one shared list of signs
+      next = { two: cleanSet({ slots: saved.slots, active: 0 }, 2), four: cleanSet({ slots: saved.slots, active: 0 }, 4) };
+    } else return;
+    state.sets = next;
+    state.layout = saved.layout === 'four' ? 'four' : 'two';
+    state.sheets = cleanSheets(saved.sheets);
+    state.trim = saved.trim !== false && saved.trim !== 'false';
+    state.restored = true;
+  } catch (e) { loadState(false); }
 }
-try {
-  var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-  if (saved && saved.sets) {
-    state.sets.two = fixSet(saved.sets.two, 2);
-    state.sets.four = fixSet(saved.sets.four, 4);
-    state.layout = saved.layout === 'four' ? 'four' : 'two';
-    state.sheets = Math.max(1, Math.min(50, parseInt(saved.sheets, 10) || 1));
-    state.trim = saved.trim !== false;
-    state.restored = true;
-  } else if (saved && saved.slots) {   // older saved version: one shared list of signs
-    state.sets.two = fixSet({ slots: saved.slots, active: 0 }, 2);
-    state.sets.four = fixSet({ slots: saved.slots, active: 0 }, 4);
-    state.layout = saved.layout === 'four' ? 'four' : 'two';
-    state.sheets = Math.max(1, Math.min(50, parseInt(saved.sheets, 10) || 1));
-    state.trim = saved.trim !== false;
-    state.restored = true;
-  }
-} catch (e) {}
+loadState(true);
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
 /* ---------------- helpers ---------------- */
@@ -340,14 +394,14 @@ document.addEventListener('click', function (e) {
   else if (t.dataset.act === 'addwas') { state.slots[state.active].wasOn = true; save(); renderForm(); var w = document.querySelector('[data-k=was]'); if (w) w.focus(); }
   else if (t.dataset.act === 'rmwas') { var s = state.slots[state.active]; s.wasOn = false; s.was = ''; save(); renderForm(); renderSheet(); }
 });
-$('#sheets').addEventListener('input', function () { var v = parseInt(this.value, 10); if (v >= 1 && v <= 50) { state.sheets = v; save(); } });
+on('#sheets', 'input', function () { var v = parseInt(this.value, 10); if (v >= 1 && v <= 50) { state.sheets = v; save(); } });
 function applyLayoutUi() {
   var four = state.layout === 'four';
-  $('#hint').textContent = four
+  var hint = $('#hint'); if (hint) hint.textContent = four
     ? 'Prints one 8.5 x 11 page per sheet with four upright 3 x 5 in tags (Sign 1 and 2 on top, Sign 3 and 4 below). An empty sign is left blank.'
     : 'Prints one 8.5 x 11 page per sheet: Sign 1 on the top half, Sign 2 on the bottom half. An empty sign is left blank.';
-  $('#clearAll').textContent = four ? 'Clear all four 3x5 signs' : 'Clear both large signs';
-  $('#fmtTabs').innerHTML = [['two', 'Large sign', '2 per sheet'], ['four', '3x5 tag', '4 per sheet']].map(function (f) {
+  var ca = $('#clearAll'); if (ca) ca.textContent = four ? 'Clear all four 3x5 signs' : 'Clear both large signs';
+  var ft = $('#fmtTabs'); if (ft) ft.innerHTML = [['two', 'Large sign', '2 per sheet'], ['four', '3x5 tag', '4 per sheet']].map(function (f) {
     var filled = state.sets[f[0]].slots.some(function (s) { return !isEmpty(s); });
     return '<button type="button" role="tab" data-fmt="' + f[0] + '" class="' + (state.layout === f[0] ? 'on' : '') + '"><b>' + f[1] + '</b><small>' + f[2] + (filled ? ' <span class="dot" title="has content"></span>' : '') + '</small></button>';
   }).join('');
@@ -357,9 +411,9 @@ function setFormat(f) {
   state.layout = f; save(); applyLayoutUi(); renderForm(); renderSheet();
 }
 document.addEventListener('click', function (e) { var t = e.target.closest('[data-fmt]'); if (t) setFormat(t.dataset.fmt); });
-$('#trim').addEventListener('change', function () { state.trim = this.checked; save(); renderSheet(); });
-$('#clearBtn').addEventListener('click', function () { state.slots[state.active] = blankSlot(); save(); renderForm(); renderSheet(); });
-$('#clearAll').addEventListener('click', function (e) {
+on('#trim', 'change', function () { state.trim = this.checked; save(); renderSheet(); });
+on('#clearBtn', 'click', function () { state.slots[state.active] = blankSlot(); save(); renderForm(); renderSheet(); });
+on('#clearAll', 'click', function (e) {
   e.preventDefault();
   if (confirm(state.layout === 'four' ? 'Clear all four 3x5 signs?' : 'Clear both large signs?')) {
     state.slots = blankSet(nSlots()).slots; state.active = 0; save(); renderForm(); renderSheet();
@@ -386,11 +440,26 @@ function doPrint() {
   window.addEventListener('afterprint', done);
   setTimeout(function () { window.print(); }, 50);
 }
-$('#printBtn').addEventListener('click', doPrint);
+on('#printBtn', 'click', doPrint);
 
 /* ---------------- start ---------------- */
-applyLayoutUi(); $('#sheets').value = state.sheets; $('#trim').checked = state.trim;
-renderForm(); renderSheet();
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { renderSheet(); });
-window.__pias = { state: state, code128Widths: code128Widths, fmtPrice: fmtPrice, renderSheet: renderSheet, renderForm: renderForm };
+on('#resetSaved', 'click', function (e) {
+  e.preventDefault();
+  if (confirm('Erase the saved signs on this device and start fresh?')) { resetSaved(); location.reload(); }
+});
+function startUi() {
+  applyLayoutUi();
+  var sh = $('#sheets'); if (sh) sh.value = state.sheets;
+  var tr = $('#trim'); if (tr) tr.checked = state.trim;
+  renderForm(); renderSheet();
+}
+try {
+  startUi();
+} catch (err) {
+  // bad saved data (or anything else) must never leave a blank page: clear it and start from defaults
+  try { resetSaved(); loadState(false); startUi(); showErr('saved signs were unreadable and were reset: ' + (err && err.message)); }
+  catch (err2) { showErr((err2 && err2.message) || 'could not start'); }
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { try { renderSheet(); } catch (e) { showErr(e.message); } });
+window.__pias = { state: state, code128Widths: code128Widths, fmtPrice: fmtPrice, renderSheet: renderSheet, renderForm: renderForm, KEY: KEY };
 })();

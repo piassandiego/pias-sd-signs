@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign creator</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div class="app" id="app">
+  <noscript>This sign creator needs JavaScript turned on.</noscript>
   <h1>Sign creator</h1>
   <div class="grid">
     <section class="left">
@@ -30,12 +31,13 @@
       </div>
       <p class="hint" id="hint">Prints one 8.5 x 11 page per sheet: Sign 1 on the top half, Sign 2 on the bottom half. An empty sign is left blank.</p>
       <a href="#" class="link" id="clearAll">Clear all signs</a>
+      <br><a href="#" class="link" id="resetSaved" style="font-weight:500">Reset saved signs</a>
     </aside>
   </div>
 </div>
 <div id="printArea" aria-hidden="true"></div>
 <style id="pageStyle">@page{size:8.5in 11in;margin:0}</style>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

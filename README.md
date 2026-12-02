@@ -22,7 +22,12 @@ Live page (once GitHub Pages is on): https://piassandiego.github.io/pias-sd-sign
 
 Everything (both tabs' signs, the tab you were on, sheets count, cut line) is remembered in the browser (localStorage), so a refresh does not lose it.
 
+If the page ever looks odd or empty, use **Reset saved signs** (link under the buttons) to erase what this computer saved and start fresh. The page also repairs unreadable saved data by itself and shows a yellow message if something fails.
+
 Check every line before printing. Look up from the POS is not part of this page: type the SKU, brand, model and price by hand.
+
+## After updating the site
+The page links its files with `?v=6`. When you change `app.js`, `style.css` or `config.js`, bump that number in `index.html` (all three) so browsers do not keep an older copy.
 
 ## Change store settings
 Edit `config.js` on GitHub (pencil icon, Commit changes):
