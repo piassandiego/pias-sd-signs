@@ -81,3 +81,14 @@ hr{border:0;border-top:1px solid #e4e7ec;margin:12px 0}
   .slot.empty.noprint .tag{visibility:hidden}
 }
 .whiteT{color:#fff}
+
+/* 4-up: four upright 3 x 5 in tags, 2 x 2, centered (1.25 in side / 0.5 in top+bottom margins) */
+.sheet[data-layout=four]{--tw:3;--th:166.6667}
+.sheet[data-layout=four] .slot{width:calc(3 * var(--in));height:calc(5 * var(--in))}
+.sheet[data-layout=four] .slot.s1{left:calc(1.25 * var(--in));top:calc(.5 * var(--in))}
+.sheet[data-layout=four] .slot.s2{left:calc(4.25 * var(--in));top:calc(.5 * var(--in))}
+.sheet[data-layout=four] .slot.s3{left:calc(1.25 * var(--in));top:calc(5.5 * var(--in))}
+.sheet[data-layout=four] .slot.s4{left:calc(4.25 * var(--in));top:calc(5.5 * var(--in))}
+.bul .fit[data-mode=wrap]{white-space:normal;line-height:1.06}
+.bul .fit[data-mode=wrap] span{display:block;width:100%}
+.screenOnly .slot.empty::after{white-space:normal;text-align:center;max-width:80%}

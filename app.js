@@ -9,12 +9,15 @@ function blankSlot() {
   return { mode: 'item', type: 'USED', sku: '', brand: '', model: '', f1: '', f2: '', f3: '', price: '', was: '', wasOn: false,
            headline: 'SALE', name: '', from: '', to: '' };
 }
-var state = { slots: [blankSlot(), blankSlot()], active: 0, sheets: 1, size: 'large', trim: true };
+var state = { slots: [blankSlot(), blankSlot(), blankSlot(), blankSlot()], active: 0, layout: 'two', sheets: 1, size: 'large', trim: true };
+function nSlots() { return state.layout === 'four' ? 4 : 2; }
 try {
   var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-  if (saved && saved.slots && saved.slots.length === 2) {
+  if (saved && saved.slots && (saved.slots.length === 2 || saved.slots.length === 4)) {
     state.slots = saved.slots.map(function (s) { return Object.assign(blankSlot(), s); });
-    state.active = saved.active === 1 ? 1 : 0;
+    while (state.slots.length < 4) state.slots.push(blankSlot());
+    state.layout = saved.layout === 'four' ? 'four' : 'two';
+    state.active = Math.min(Math.max(parseInt(saved.active, 10) || 0, 0), nSlots() - 1);
     state.sheets = Math.max(1, Math.min(50, parseInt(saved.sheets, 10) || 1));
     state.size = saved.size === 'small' ? 'small' : 'large';
     state.trim = saved.trim !== false;
@@ -140,13 +143,56 @@ function saleTag(sl) {
   h += barcodeBlock(sl) + footer();
   return h;
 }
+
+/* ---------------- portrait 3 x 5 tags (4 per sheet) : tag is 100 u wide x 166.67 u tall ---------------- */
+function barcodeBlockP(sl) {
+  var sku = cleanSku(sl.sku), h = '';
+  if (sku) {
+    h += boxPlain('', { l: 6, t: 143.5, w: 70, h: 7.5 }, barcodeSvg(sku));
+    h += box('c', { l: 6, t: 151.4, w: 70, h: 3.2 }, esc(sku), { max: 2.9, min: 1.2 });
+  }
+  if (CFG.storeNumber) h += box('r', { l: 78, t: 143.5, w: 16, h: 3.6 }, esc(CFG.storeNumber), { max: 3.2, min: 1.2 });
+  return h;
+}
+function footerP() { return box('c', { l: 6, t: 157.4, w: 88, h: 3.8 }, esc(CFG.footerLine), { max: 3.0, min: 1.2 }); }
+function bulP(f, i, top) {
+  return '<div class="bul" style="left:' + px(6) + ';width:' + px(88) + ';top:' + px(top) + ';height:' + px(7.8) + '"><i></i>' +
+    '<div class="fit" data-fit="4.6" data-min="1.8" data-mode="wrap"><span>' + esc(f) + '</span></div></div>';
+}
+function itemTagP(sl) {
+  var h = boxPlain('', { l: 6, t: 5, w: 88, h: 33.5 }, logoHtml());
+  h += box('c', { l: 6, t: 41, w: 88, h: 15 }, esc(up(sl.brand)), { max: 13.5, min: 3, wrap: true });
+  h += box('c', { l: 6, t: 56.5, w: 88, h: 9 }, esc(up(sl.model)), { max: 8.5, min: 2.5, wrap: true });
+  h += box('c', { l: 6, t: 68, w: 88, h: 15 }, esc(sl.type === 'NEW' ? 'NEW' : 'USED'), { max: 15, min: 5 });
+  var feats = [sl.f1, sl.f2, sl.f3].map(up).filter(Boolean);
+  if (feats.length) h += box('l', { l: 6, t: 86, w: 88, h: 6.4 }, 'FEATURES', { max: 6.2, min: 3 });
+  feats.forEach(function (f, i) { h += bulP(f, i, 93.6 + i * 8); });
+  if (wasShown(sl)) h += box('c', { l: 6, t: 118.2, w: 88, h: 4.6 }, '<span class="strike">WAS $&#8201;' + esc(fmtPrice(sl.was)) + '</span>', { max: 4.4, min: 1.8 });
+  h += box('c', { l: 4, t: 123.4, w: 92, h: 18 }, priceHtml(sl), { max: 20, min: 4 });
+  return h + barcodeBlockP(sl) + footerP();
+}
+function saleTagP(sl) {
+  var h = '<div class="band" style="height:' + px(46) + '"></div>';
+  h += boxPlain('', { l: 6, t: 4.5, w: 52, h: 19.7 }, logoHtml(true));
+  h += box('c', { l: 6, t: 26.5, w: 88, h: 17 }, esc(up(sl.headline) || 'SALE'), { max: 14, min: 5 }).replace('class="b ', 'class="b whiteT ');
+  h += box('c wrap', { l: 6, t: 50, w: 88, h: 30 }, esc(up(sl.name)), { max: 11, min: 2.8, wrap: true });
+  if (wasShown(sl)) {
+    var save = (num(sl.was) - num(sl.price)).toFixed(2).replace(/\.00$/, '');
+    h += box('c', { l: 6, t: 83.5, w: 88, h: 6.4 }, '<span class="strike">WAS $&#8201;' + esc(fmtPrice(sl.was)) + '</span>', { max: 6, min: 1.8 });
+    h += box('c red', { l: 6, t: 91, w: 88, h: 5 }, 'YOU SAVE $&#8201;' + esc(save), { max: 4.6, min: 1.6 });
+  }
+  h += box('c red', { l: 4, t: 98, w: 92, h: 26 }, priceHtml(sl), { max: 22, min: 4 });
+  var d = dateLine(sl);
+  if (d) h += box('c', { l: 6, t: 127, w: 88, h: 5 }, esc(d), { max: 4.2, min: 1.4 });
+  return h + barcodeBlockP(sl) + footerP();
+}
 function slotHtml(i) {
   var sl = state.slots[i], emp = isEmpty(sl);
   return '<div class="slot s' + (i + 1) + (emp ? ' empty' : '') + (state.active === i ? ' sel' : '') + '" data-slot="' + i + '" data-msg="Sign ' + (i + 1) + ' is empty – it will not print">' +
-    '<div class="tag">' + (sl.mode === 'sale' ? saleTag(sl) : itemTag(sl)) + '</div></div>';
+    '<div class="tag">' + (state.layout === 'four' ? (sl.mode === 'sale' ? saleTagP(sl) : itemTagP(sl)) : (sl.mode === 'sale' ? saleTag(sl) : itemTag(sl))) + '</div></div>';
 }
 function sheetHtml() {
-  return '<div class="sheet' + (state.trim ? ' trim' : '') + '" data-size="' + state.size + '" id="sheet">' + slotHtml(0) + slotHtml(1) + '</div>';
+  return '<div class="sheet' + (state.trim ? ' trim' : '') + '" data-layout="' + state.layout + '" data-size="' + (state.layout === 'four' ? 'large' : state.size) + '" id="sheet">' + (state.layout === 'four' ? slotHtml(0) + slotHtml(1) + slotHtml(2) + slotHtml(3) : slotHtml(0) + slotHtml(1)) + '</div>';
 }
 
 /* ---------------- fitting ---------------- */
@@ -213,7 +259,7 @@ var SALE_FIELDS = function (sl) {
 };
 function renderTabs() {
   var st = $('#slotTabs'), mt = $('#modeTabs');
-  st.innerHTML = [0, 1].map(function (i) {
+  st.innerHTML = (state.layout === 'four' ? [0, 1, 2, 3] : [0, 1]).map(function (i) {
     return '<button type="button" role="tab" data-slot="' + i + '" class="' + (state.active === i ? 'on' : '') + '">Sign ' + (i + 1) + (isEmpty(state.slots[i]) ? '' : '<span class="dot" title="has content"></span>') + '</button>';
   }).join('');
   var sl = state.slots[state.active];
@@ -231,16 +277,17 @@ function renderForm() {
 function setActive(i) { state.active = i; save(); renderForm(); renderSheet(); }
 
 /* ---------------- status ---------------- */
+function allEmpty() { return state.slots.slice(0, nSlots()).every(isEmpty); }
 function updateStatus() {
   var out = [];
   var sl = state.slots[state.active], n = state.active + 1;
-  if (isEmpty(state.slots[0]) && isEmpty(state.slots[1])) {
-    out.push('Fill in Sign 1 and, if you need it, Sign 2. Type the SKU and the barcode is drawn for you. Check every line before printing.');
+  if (allEmpty()) {
+    out.push('Fill in Sign 1 and, if you need them, the other signs. Type the SKU and the barcode is drawn for you. Check every line before printing.');
   } else {
     var msg = [];
-    state.slots.forEach(function (s, i) {
+    state.slots.slice(0, nSlots()).forEach(function (s, i) {
       var tag = 'Sign ' + (i + 1);
-      if (isEmpty(s)) { msg.push(tag + ' is empty, so it will not print' + (i === 0 ? ' (top half stays blank)' : ' (bottom half stays blank)') + '.'); return; }
+      if (isEmpty(s)) { msg.push(tag + ' is empty, so it will not print (its spot stays blank).'); return; }
       if (!fmtPrice(s.price)) msg.push('<span class="warn">' + tag + ' has no price.</span>');
       if (s.was.trim() && num(s.was) !== null && num(s.price) !== null && !wasShown(s)) msg.push(tag + ': no WAS line, the was price is not higher than the price.');
       if (s.price.trim() && num(s.price) === null) msg.push(tag + ': price is not a plain number, it prints as typed.');
@@ -278,15 +325,28 @@ document.addEventListener('click', function (e) {
   else if (t.dataset.act === 'rmwas') { var s = state.slots[state.active]; s.wasOn = false; s.was = ''; save(); renderForm(); renderSheet(); }
 });
 $('#sheets').addEventListener('input', function () { var v = parseInt(this.value, 10); if (v >= 1 && v <= 50) { state.sheets = v; save(); } });
+function applyLayoutUi() {
+  $('#layout').value = state.layout;
+  var four = state.layout === 'four';
+  $('#sizeWrap').style.display = four ? 'none' : '';
+  $('#hint').textContent = four
+    ? 'Prints one 8.5 x 11 page per sheet with four upright 3 x 5 in signs (Sign 1 and 2 on top, Sign 3 and 4 below). An empty sign is left blank.'
+    : 'Prints one 8.5 x 11 page per sheet: Sign 1 on the top half, Sign 2 on the bottom half. An empty sign is left blank.';
+}
+$('#layout').addEventListener('change', function () {
+  state.layout = this.value === 'four' ? 'four' : 'two';
+  if (state.active >= nSlots()) state.active = nSlots() - 1;
+  save(); applyLayoutUi(); renderForm(); renderSheet();
+});
 $('#size').addEventListener('change', function () { state.size = this.value; save(); renderSheet(); });
 $('#trim').addEventListener('change', function () { state.trim = this.checked; save(); renderSheet(); });
 $('#clearBtn').addEventListener('click', function () { state.slots[state.active] = blankSlot(); save(); renderForm(); renderSheet(); });
-$('#clearAll').addEventListener('click', function (e) { e.preventDefault(); if (confirm('Clear both signs?')) { state.slots = [blankSlot(), blankSlot()]; save(); renderForm(); renderSheet(); } });
+$('#clearAll').addEventListener('click', function (e) { e.preventDefault(); if (confirm('Clear all signs?')) { state.slots = [blankSlot(), blankSlot(), blankSlot(), blankSlot()]; save(); renderForm(); renderSheet(); } });
 window.addEventListener('resize', function () { setPreviewScale(); });
 
 /* ---------------- print ---------------- */
 function doPrint() {
-  if (isEmpty(state.slots[0]) && isEmpty(state.slots[1])) { alert('Nothing to print yet. Fill in Sign 1 first.'); return; }
+  if (allEmpty()) { alert('Nothing to print yet. Fill in Sign 1 first.'); return; }
   var pa = $('#printArea'); pa.innerHTML = '';
   var src = $('#sheet');
   for (var i = 0; i < state.sheets; i++) {
@@ -306,7 +366,7 @@ function doPrint() {
 $('#printBtn').addEventListener('click', doPrint);
 
 /* ---------------- start ---------------- */
-$('#sheets').value = state.sheets; $('#size').value = state.size; $('#trim').checked = state.trim;
+applyLayoutUi(); $('#sheets').value = state.sheets; $('#size').value = state.size; $('#trim').checked = state.trim;
 renderForm(); renderSheet();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { renderSheet(); });
 window.__pias = { state: state, code128Widths: code128Widths, fmtPrice: fmtPrice, renderSheet: renderSheet, renderForm: renderForm };

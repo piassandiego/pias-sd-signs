@@ -19,11 +19,17 @@
     <aside class="card form">
       <div id="slotForm"></div>
       <hr>
+      <label class="fl">SHEET LAYOUT
+        <select id="layout">
+          <option value="two">2 per sheet (large)</option>
+          <option value="four">4 per sheet (3x5 vertical)</option>
+        </select>
+      </label>
       <div class="row2">
         <label class="fl">SHEETS
           <input type="number" id="sheets" min="1" max="50" value="1" inputmode="numeric">
         </label>
-        <label class="fl">SIGN SIZE
+        <label class="fl" id="sizeWrap">SIGN SIZE
           <select id="size">
             <option value="large">Half sheet (8 x 5 in)</option>
             <option value="small">3 x 5 tag (actual size)</option>
@@ -35,8 +41,8 @@
         <button type="button" class="primary" id="printBtn">Print</button>
         <button type="button" class="ghost" id="clearBtn">Clear</button>
       </div>
-      <p class="hint">Prints one 8.5 x 11 page per sheet: Sign 1 on the top half, Sign 2 on the bottom half. An empty sign is left blank.</p>
-      <a href="#" class="link" id="clearAll">Clear both signs</a>
+      <p class="hint" id="hint">Prints one 8.5 x 11 page per sheet: Sign 1 on the top half, Sign 2 on the bottom half. An empty sign is left blank.</p>
+      <a href="#" class="link" id="clearAll">Clear all signs</a>
     </aside>
   </div>
 </div>
