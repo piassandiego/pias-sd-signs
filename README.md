@@ -26,10 +26,10 @@ Check every line before printing. Look up from the POS is not part of this page:
 Edit `config.js` on GitHub (pencil icon, Commit changes):
 - `storeNumber` – the small number under the barcode (currently `705`, confirm it is right for this store).
 - `footerLine` – the line at the bottom of each sign.
-- `logoUrl` – optional real logo image. Upload it to the repo and put its file name here. Blank uses the built-in stylized wordmark.
+- `logoUrl` / `logoWhiteUrl` – the real logo files (`logo.png` black, `logo-white.png` for the red SALE band). To change the logo, upload new files with the same names.
 
 ## Files
-`index.html`, `style.css`, `app.js`, `config.js`, `fonts/` (Montserrat, SIL Open Font License). Plain HTML/CSS/JS, no build step.
+`index.html`, `style.css`, `app.js`, `config.js`, `logo.png`, `logo-white.png`, `fonts/` (Montserrat, SIL Open Font License). Plain HTML/CSS/JS, no build step.
 
 ## Put it on GitHub Pages
 Repo `piassandiego/pias-sd-signs` → upload these files to the root of the `main` branch → Settings → Pages → Deploy from a branch → `main` / root.

@@ -3,5 +3,6 @@
 window.SIGN_CONFIG = {
   storeNumber: '705',   // small number printed under the barcode
   footerLine: 'SAVE MORE BY TRADING IN YOUR USED GEAR',
-  logoUrl: ''           // optional: path to a logo image (e.g. 'logo.png'); blank = built-in wordmark
+  logoUrl: 'logo.png',            // black logo for white signs
+  logoWhiteUrl: 'logo-white.png'  // white version used on the red SALE band
 };

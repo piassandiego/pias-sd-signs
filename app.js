@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var CFG = Object.assign({ storeNumber: '705', footerLine: 'SAVE MORE BY TRADING IN YOUR USED GEAR', logoUrl: '' }, window.SIGN_CONFIG || {});
+var CFG = Object.assign({ storeNumber: '705', footerLine: 'SAVE MORE BY TRADING IN YOUR USED GEAR', logoUrl: 'logo.png', logoWhiteUrl: 'logo-white.png' }, window.SIGN_CONFIG || {});
 var KEY = 'pias-sign-sheet-v1';
 var $ = function (s) { return document.querySelector(s); };
 
@@ -70,15 +70,11 @@ function barcodeSvg(sku) {
   return '<svg viewBox="0 0 ' + total + ' 1" preserveAspectRatio="none" width="100%" height="100%" shape-rendering="crispEdges"><path d="' + d + '" fill="#000"/></svg>';
 }
 
-/* ---------------- logo (stylized wordmark; swap via config.logoUrl) ---------------- */
-var LOGO = '<svg viewBox="0 0 310 122" width="100%" height="100%" fill="currentColor" aria-label="Play It Again Sports">' +
-  '<text x="0" y="46" font-size="52" font-weight="900" textLength="300" lengthAdjust="spacingAndGlyphs">PLAY IT AGAIN</text>' +
-  '<text x="0" y="116" font-size="80" font-weight="900" textLength="98" lengthAdjust="spacingAndGlyphs">SP</text>' +
-  '<g transform="translate(142 84)"><circle r="28" fill="none" stroke="currentColor" stroke-width="12" stroke-dasharray="74 15.5"/>' +
-  '<path d="M-6 -42 L14 -29 L-6 -17z M6 42 L-14 29 L6 17z"/></g>' +
-  '<text x="176" y="116" font-size="80" font-weight="900" textLength="116" lengthAdjust="spacingAndGlyphs">RTS</text>' +
-  '<text x="294" y="76" font-size="15" font-weight="800">®</text></svg>';
-function logoHtml() { return CFG.logoUrl ? '<img src="' + esc(CFG.logoUrl) + '" alt="" style="width:100%;height:100%;object-fit:contain;object-position:left top">' : LOGO; }
+/* ---------------- logo (real logo file, set in config.js) ---------------- */
+function logoHtml(white) {
+  var u = white ? (CFG.logoWhiteUrl || CFG.logoUrl) : CFG.logoUrl;
+  return '<img src="' + esc(u) + '" alt="Play It Again Sports" draggable="false" style="display:block;width:100%;height:100%;object-fit:contain;object-position:left center">';
+}
 
 /* ---------------- tag builders ---------------- */
 function px(v) { return 'calc(var(--u) * ' + v + ')'; }
@@ -113,7 +109,7 @@ function footer() { return box('c', { l: 38, b: 3.4, w: 59, h: 2.8 }, esc(CFG.fo
 
 function itemTag(sl) {
   var h = '';
-  h += boxPlain('', { l: 4.5, t: 3.5, w: 31, h: 12 }, logoHtml());
+  h += boxPlain('', { l: 4.5, t: 3.6, w: 31, h: 12 }, logoHtml());
   h += box('c', { l: 39, t: 2.6, w: 58, h: 11.5 }, esc(up(sl.brand)), { max: 10.5, min: 3 });
   h += box('c', { l: 39, t: 13.4, w: 58, h: 6.4 }, esc(up(sl.model)), { max: 6.4, min: 2.5 });
   var feats = [sl.f1, sl.f2, sl.f3].map(up).filter(Boolean);
@@ -130,7 +126,7 @@ function itemTag(sl) {
 }
 function saleTag(sl) {
   var h = '<div class="band"></div>';
-  h += boxPlain('', { l: 4, t: 3.6, w: 25, h: 9.8 }, '<div style="color:#fff;width:100%;height:100%">' + logoHtml() + '</div>');
+  h += boxPlain('', { l: 4, t: 3.6, w: 25, h: 9.8 }, logoHtml(true));
   h += box('c', { l: 31, t: 1.2, w: 66, h: 16.6 }, esc(up(sl.headline) || 'SALE'), { max: 13.5, min: 5 }).replace('class="b ', 'class="b ' + 'whiteT ');
   h += box('c wrap', { l: 5, t: 21, w: 90, h: 14.4 }, esc(up(sl.name)), { max: 7.8, min: 2.8, wrap: true });
   if (wasShown(sl)) {
