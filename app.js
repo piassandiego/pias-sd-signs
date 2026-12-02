@@ -9,17 +9,32 @@ function blankSlot() {
   return { mode: 'item', type: 'USED', sku: '', brand: '', model: '', f1: '', f2: '', f3: '', price: '', was: '', wasOn: false,
            headline: 'SALE', name: '', from: '', to: '' };
 }
-var state = { slots: [blankSlot(), blankSlot(), blankSlot(), blankSlot()], active: 0, layout: 'two', sheets: 1, size: 'large', trim: true };
-function nSlots() { return state.layout === 'four' ? 4 : 2; }
+var FORMATS = { two: 2, four: 4 };   // two = Large sign (2 per sheet), four = 3x5 tag (4 per sheet)
+function blankSet(n) { var s = []; for (var i = 0; i < n; i++) s.push(blankSlot()); return { slots: s, active: 0 }; }
+var state = { layout: 'two', sheets: 1, trim: true, sets: { two: blankSet(2), four: blankSet(4) } };
+// state.slots / state.active always mean "the signs on the tab you are looking at"
+Object.defineProperty(state, 'slots', { get: function () { return this.sets[this.layout].slots; }, set: function (v) { this.sets[this.layout].slots = v; }, enumerable: false });
+Object.defineProperty(state, 'active', { get: function () { return this.sets[this.layout].active; }, set: function (v) { this.sets[this.layout].active = v; }, enumerable: false });
+function nSlots() { return FORMATS[state.layout]; }
+function fixSet(set, n) {
+  var out = [];
+  for (var i = 0; i < n; i++) out.push(Object.assign(blankSlot(), (set && set.slots && set.slots[i]) || {}));
+  return { slots: out, active: Math.min(Math.max(parseInt(set && set.active, 10) || 0, 0), n - 1) };
+}
 try {
   var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-  if (saved && saved.slots && (saved.slots.length === 2 || saved.slots.length === 4)) {
-    state.slots = saved.slots.map(function (s) { return Object.assign(blankSlot(), s); });
-    while (state.slots.length < 4) state.slots.push(blankSlot());
+  if (saved && saved.sets) {
+    state.sets.two = fixSet(saved.sets.two, 2);
+    state.sets.four = fixSet(saved.sets.four, 4);
     state.layout = saved.layout === 'four' ? 'four' : 'two';
-    state.active = Math.min(Math.max(parseInt(saved.active, 10) || 0, 0), nSlots() - 1);
     state.sheets = Math.max(1, Math.min(50, parseInt(saved.sheets, 10) || 1));
-    state.size = saved.size === 'small' ? 'small' : 'large';
+    state.trim = saved.trim !== false;
+    state.restored = true;
+  } else if (saved && saved.slots) {   // older saved version: one shared list of signs
+    state.sets.two = fixSet({ slots: saved.slots, active: 0 }, 2);
+    state.sets.four = fixSet({ slots: saved.slots, active: 0 }, 4);
+    state.layout = saved.layout === 'four' ? 'four' : 'two';
+    state.sheets = Math.max(1, Math.min(50, parseInt(saved.sheets, 10) || 1));
     state.trim = saved.trim !== false;
     state.restored = true;
   }
@@ -192,7 +207,7 @@ function slotHtml(i) {
     '<div class="tag">' + (state.layout === 'four' ? (sl.mode === 'sale' ? saleTagP(sl) : itemTagP(sl)) : (sl.mode === 'sale' ? saleTag(sl) : itemTag(sl))) + '</div></div>';
 }
 function sheetHtml() {
-  return '<div class="sheet' + (state.trim ? ' trim' : '') + '" data-layout="' + state.layout + '" data-size="' + (state.layout === 'four' ? 'large' : state.size) + '" id="sheet">' + (state.layout === 'four' ? slotHtml(0) + slotHtml(1) + slotHtml(2) + slotHtml(3) : slotHtml(0) + slotHtml(1)) + '</div>';
+  return '<div class="sheet' + (state.trim ? ' trim' : '') + '" data-layout="' + state.layout + '" data-size="large" id="sheet">' + (state.layout === 'four' ? slotHtml(0) + slotHtml(1) + slotHtml(2) + slotHtml(3) : slotHtml(0) + slotHtml(1)) + '</div>';
 }
 
 /* ---------------- fitting ---------------- */
@@ -258,6 +273,7 @@ var SALE_FIELDS = function (sl) {
     '<label class="fl">SALE ENDS<input type="date" data-k="to" value="' + esc(sl.to) + '"></label></div>';
 };
 function renderTabs() {
+  if ($('#fmtTabs')) applyLayoutUi();
   var st = $('#slotTabs'), mt = $('#modeTabs');
   st.innerHTML = (state.layout === 'four' ? [0, 1, 2, 3] : [0, 1]).map(function (i) {
     return '<button type="button" role="tab" data-slot="' + i + '" class="' + (state.active === i ? 'on' : '') + '">Sign ' + (i + 1) + (isEmpty(state.slots[i]) ? '' : '<span class="dot" title="has content"></span>') + '</button>';
@@ -326,22 +342,29 @@ document.addEventListener('click', function (e) {
 });
 $('#sheets').addEventListener('input', function () { var v = parseInt(this.value, 10); if (v >= 1 && v <= 50) { state.sheets = v; save(); } });
 function applyLayoutUi() {
-  $('#layout').value = state.layout;
   var four = state.layout === 'four';
-  $('#sizeWrap').style.display = four ? 'none' : '';
   $('#hint').textContent = four
-    ? 'Prints one 8.5 x 11 page per sheet with four upright 3 x 5 in signs (Sign 1 and 2 on top, Sign 3 and 4 below). An empty sign is left blank.'
+    ? 'Prints one 8.5 x 11 page per sheet with four upright 3 x 5 in tags (Sign 1 and 2 on top, Sign 3 and 4 below). An empty sign is left blank.'
     : 'Prints one 8.5 x 11 page per sheet: Sign 1 on the top half, Sign 2 on the bottom half. An empty sign is left blank.';
+  $('#clearAll').textContent = four ? 'Clear all four 3x5 signs' : 'Clear both large signs';
+  $('#fmtTabs').innerHTML = [['two', 'Large sign', '2 per sheet'], ['four', '3x5 tag', '4 per sheet']].map(function (f) {
+    var filled = state.sets[f[0]].slots.some(function (s) { return !isEmpty(s); });
+    return '<button type="button" role="tab" data-fmt="' + f[0] + '" class="' + (state.layout === f[0] ? 'on' : '') + '"><b>' + f[1] + '</b><small>' + f[2] + (filled ? ' <span class="dot" title="has content"></span>' : '') + '</small></button>';
+  }).join('');
 }
-$('#layout').addEventListener('change', function () {
-  state.layout = this.value === 'four' ? 'four' : 'two';
-  if (state.active >= nSlots()) state.active = nSlots() - 1;
-  save(); applyLayoutUi(); renderForm(); renderSheet();
-});
-$('#size').addEventListener('change', function () { state.size = this.value; save(); renderSheet(); });
+function setFormat(f) {
+  if (f === state.layout) return;
+  state.layout = f; save(); applyLayoutUi(); renderForm(); renderSheet();
+}
+document.addEventListener('click', function (e) { var t = e.target.closest('[data-fmt]'); if (t) setFormat(t.dataset.fmt); });
 $('#trim').addEventListener('change', function () { state.trim = this.checked; save(); renderSheet(); });
 $('#clearBtn').addEventListener('click', function () { state.slots[state.active] = blankSlot(); save(); renderForm(); renderSheet(); });
-$('#clearAll').addEventListener('click', function (e) { e.preventDefault(); if (confirm('Clear all signs?')) { state.slots = [blankSlot(), blankSlot(), blankSlot(), blankSlot()]; save(); renderForm(); renderSheet(); } });
+$('#clearAll').addEventListener('click', function (e) {
+  e.preventDefault();
+  if (confirm(state.layout === 'four' ? 'Clear all four 3x5 signs?' : 'Clear both large signs?')) {
+    state.slots = blankSet(nSlots()).slots; state.active = 0; save(); renderForm(); renderSheet();
+  }
+});
 window.addEventListener('resize', function () { setPreviewScale(); });
 
 /* ---------------- print ---------------- */
@@ -366,7 +389,7 @@ function doPrint() {
 $('#printBtn').addEventListener('click', doPrint);
 
 /* ---------------- start ---------------- */
-applyLayoutUi(); $('#sheets').value = state.sheets; $('#size').value = state.size; $('#trim').checked = state.trim;
+applyLayoutUi(); $('#sheets').value = state.sheets; $('#trim').checked = state.trim;
 renderForm(); renderSheet();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { renderSheet(); });
 window.__pias = { state: state, code128Widths: code128Widths, fmtPrice: fmtPrice, renderSheet: renderSheet, renderForm: renderForm };

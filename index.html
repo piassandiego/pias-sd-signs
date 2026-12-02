@@ -11,6 +11,7 @@
   <h1>Sign creator</h1>
   <div class="grid">
     <section class="left">
+      <div class="seg fmt" id="fmtTabs" role="tablist" aria-label="Sign format"></div>
       <div class="seg" id="slotTabs" role="tablist" aria-label="Which sign"></div>
       <div class="seg seg2" id="modeTabs" role="tablist" aria-label="Sign type"></div>
       <div class="previewCard" id="previewCard"><div class="sheetHost" id="sheetHost"></div></div>
@@ -19,23 +20,9 @@
     <aside class="card form">
       <div id="slotForm"></div>
       <hr>
-      <label class="fl">SHEET LAYOUT
-        <select id="layout">
-          <option value="two">2 per sheet (large)</option>
-          <option value="four">4 per sheet (3x5 vertical)</option>
-        </select>
+      <label class="fl">SHEETS
+        <input type="number" id="sheets" min="1" max="50" value="1" inputmode="numeric">
       </label>
-      <div class="row2">
-        <label class="fl">SHEETS
-          <input type="number" id="sheets" min="1" max="50" value="1" inputmode="numeric">
-        </label>
-        <label class="fl" id="sizeWrap">SIGN SIZE
-          <select id="size">
-            <option value="large">Half sheet (8 x 5 in)</option>
-            <option value="small">3 x 5 tag (actual size)</option>
-          </select>
-        </label>
-      </div>
       <label class="chk"><input type="checkbox" id="trim" checked> <b>Thin cut line</b> <span class="dim">(trim around each sign)</span></label>
       <div class="btns">
         <button type="button" class="primary" id="printBtn">Print</button>

@@ -92,3 +92,12 @@ hr{border:0;border-top:1px solid #e4e7ec;margin:12px 0}
 .bul .fit[data-mode=wrap]{white-space:normal;line-height:1.06}
 .bul .fit[data-mode=wrap] span{display:block;width:100%}
 .screenOnly .slot.empty::after{white-space:normal;text-align:center;max-width:80%}
+
+/* top-level format tabs */
+.seg.fmt{border:2px solid #1f5fae;margin-bottom:10px}
+.seg.fmt button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 8px;font-size:15px}
+.seg.fmt button small{font-weight:600;font-size:12px;opacity:.8}
+.seg.fmt button.on small{opacity:.95}
+.seg.fmt button + button{border-left:2px solid #1f5fae}
+.row2>*{min-width:0}
+.fl input[type=date]{min-width:0;padding:8px 6px;font-size:13px}
