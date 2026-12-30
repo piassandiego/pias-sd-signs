@@ -13,6 +13,7 @@ h1{font-size:20px;margin:6px 0 14px}
 .seg .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2db36b;margin-left:6px;vertical-align:middle}
 .seg button.on .dot{background:#9be8bf}
 .seg2 button{padding:8px;font-weight:600;font-size:13px}
+.form .seg.deal{margin:2px 0 8px}
 .previewCard{background:#dfe3ea;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .sheetHost{width:100%;overflow:hidden}
 .status{margin-top:8px;background:#eaf3fc;border:1px solid #cfe0f3;border-radius:6px;padding:7px 10px;font-size:12.5px;color:#243447}
