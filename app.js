@@ -39,17 +39,18 @@ buildShell();
 var CFG = Object.assign({ storeNumber: '705', footerLine: 'SAVE MORE BY TRADING IN YOUR USED GEAR', logoUrl: 'logo.png', logoWhiteUrl: 'logo-white.png' }, window.SIGN_CONFIG || {});
 function blankSlot() {
   return { mode: 'item', type: 'USED', sku: '', brand: '', model: '', f1: '', f2: '', f3: '', price: '', was: '', wasOn: false,
-           headline: 'SALE', name: '', from: '', to: '' };
+           headline: 'SALE', name: '', from: '', to: '', deal: 'price', pct: '' };
 }
 var HEADLINES = ['SALE', 'CLEARANCE', 'HOT DEAL', 'NEW LOW PRICE', 'SPECIAL'];
 function str(v, max) { return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max || 300) : ''; }
 function cleanSlot(raw) {          // field-by-field validation, anything odd falls back to the default
   var d = blankSlot(), r = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
-  ['sku', 'brand', 'model', 'f1', 'f2', 'f3', 'price', 'was', 'name'].forEach(function (k) { d[k] = str(r[k]); });
+  ['sku', 'brand', 'model', 'f1', 'f2', 'f3', 'price', 'was', 'name', 'pct'].forEach(function (k) { d[k] = str(r[k]); });
   d.mode = r.mode === 'sale' ? 'sale' : 'item';
   d.type = r.type === 'NEW' ? 'NEW' : 'USED';
   d.headline = HEADLINES.indexOf(r.headline) >= 0 ? r.headline : 'SALE';
   d.wasOn = r.wasOn === true;
+  d.deal = r.deal === 'percent' ? 'percent' : 'price';   // missing/old saved data stays on sale price
   ['from', 'to'].forEach(function (k) { d[k] = /^\d{4}-\d\d-\d\d$/.test(r[k]) ? r[k] : ''; });
   return d;
 }
@@ -106,6 +107,16 @@ function fmtPrice(s) {
   return raw.indexOf('.') >= 0 ? n.toFixed(2) : String(n);
 }
 function wasShown(sl) { var p = num(sl.price), w = num(sl.was); return p !== null && w !== null && w > p; }
+function isPercentSale(sl) { return sl.mode === 'sale' && sl.deal === 'percent'; }
+function fmtPct(s) {
+  var raw = String(s || '').replace(/[%\s]/g, '');
+  if (!raw) return '';
+  var n = num(raw);
+  if (n === null) return '';
+  return raw.indexOf('.') >= 0 ? String(n) : String(n);
+}
+function pctOffHtml(sl) { var p = fmtPct(sl.pct); return p ? esc(p) + '% OFF' : ''; }
+function salePriceHtml(sl) { return isPercentSale(sl) ? pctOffHtml(sl) : priceHtml(sl); }
 var MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 function fmtDate(d) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); return m ? MON[+m[2] - 1] + ' ' + (+m[3]) : ''; }
 function dateLine(sl) {
@@ -116,7 +127,10 @@ function dateLine(sl) {
   return '';
 }
 function isEmpty(sl) {
-  if (sl.mode === 'sale') return !(sl.name.trim() || sl.price.trim() || sl.sku.trim());
+  if (sl.mode === 'sale') {
+    if (isPercentSale(sl)) return !(sl.name.trim() || sl.pct.trim() || sl.sku.trim());
+    return !(sl.name.trim() || sl.price.trim() || sl.sku.trim());
+  }
   return !(sl.brand.trim() || sl.model.trim() || sl.f1.trim() || sl.f2.trim() || sl.f3.trim() || sl.price.trim() || sl.sku.trim());
 }
 
@@ -201,12 +215,12 @@ function saleTag(sl) {
   h += boxPlain('', { l: 4, t: 3.6, w: 25, h: 9.8 }, logoHtml(true));
   h += box('c', { l: 31, t: 1.2, w: 66, h: 16.6 }, esc(up(sl.headline) || 'SALE'), { max: 13.5, min: 5 }).replace('class="b ', 'class="b ' + 'whiteT ');
   h += box('c wrap', { l: 5, t: 21, w: 90, h: 14.4 }, esc(up(sl.name)), { max: 7.8, min: 2.8, wrap: true });
-  if (wasShown(sl)) {
+  if (!isPercentSale(sl) && wasShown(sl)) {
     var save = (num(sl.was) - num(sl.price)).toFixed(2).replace(/\.00$/, '');
     h += box('l', { l: 4.5, t: 36.2, w: 33, h: 5 }, '<span class="strike">WAS $&#8201;' + esc(fmtPrice(sl.was)) + '</span>', { max: 4.6, min: 1.8 });
     h += box('l red', { l: 4.5, t: 41.4, w: 33, h: 3.6 }, 'YOU SAVE $&#8201;' + esc(save), { max: 3.4, min: 1.6 });
   }
-  h += box('r red', { l: 38, t: 35.8, w: 59, h: 13.4 }, priceHtml(sl), { max: 16.5, min: 4 });
+  h += box('r red', { l: 38, t: 35.8, w: 59, h: 13.4 }, salePriceHtml(sl), { max: 16.5, min: 4 });
   var d = dateLine(sl);
   if (d) h += box('r', { l: 38, t: 49.2, w: 59, h: 3.6 }, esc(d), { max: 3, min: 1.4 });
   h += barcodeBlock(sl) + footer();
@@ -245,12 +259,12 @@ function saleTagP(sl) {
   h += boxPlain('', { l: 6, t: 4.5, w: 52, h: 19.7 }, logoHtml(true));
   h += box('c', { l: 6, t: 26.5, w: 88, h: 17 }, esc(up(sl.headline) || 'SALE'), { max: 14, min: 5 }).replace('class="b ', 'class="b whiteT ');
   h += box('c wrap', { l: 6, t: 50, w: 88, h: 30 }, esc(up(sl.name)), { max: 11, min: 2.8, wrap: true });
-  if (wasShown(sl)) {
+  if (!isPercentSale(sl) && wasShown(sl)) {
     var save = (num(sl.was) - num(sl.price)).toFixed(2).replace(/\.00$/, '');
     h += box('c', { l: 6, t: 83.5, w: 88, h: 6.4 }, '<span class="strike">WAS $&#8201;' + esc(fmtPrice(sl.was)) + '</span>', { max: 6, min: 1.8 });
     h += box('c red', { l: 6, t: 91, w: 88, h: 5 }, 'YOU SAVE $&#8201;' + esc(save), { max: 4.6, min: 1.6 });
   }
-  h += box('c red', { l: 4, t: 98, w: 92, h: 26 }, priceHtml(sl), { max: 22, min: 4 });
+  h += box('c red', { l: 4, t: 98, w: 92, h: 26 }, salePriceHtml(sl), { max: 22, min: 4 });
   var d = dateLine(sl);
   if (d) h += box('c', { l: 6, t: 127, w: 88, h: 5 }, esc(d), { max: 4.2, min: 1.4 });
   return h + barcodeBlockP(sl) + footerP();
@@ -318,11 +332,18 @@ var ITEM_FIELDS = function (sl) {
 };
 var SALE_FIELDS = function (sl) {
   var opts = ['SALE', 'CLEARANCE', 'HOT DEAL', 'NEW LOW PRICE', 'SPECIAL'].map(function (o) { return '<option' + (sl.headline === o ? ' selected' : '') + '>' + o + '</option>'; }).join('');
+  var pct = isPercentSale(sl);
+  var deal = '<div class="seg seg2 deal" role="tablist" aria-label="Sale price or percent off">' +
+    '<button type="button" role="tab" data-deal="price" class="' + (pct ? '' : 'on') + '">Sale price</button>' +
+    '<button type="button" role="tab" data-deal="percent" class="' + (pct ? 'on' : '') + '">Percent off</button></div>';
+  var money = pct
+    ? '<label class="fl">PERCENT OFF<input data-k="pct" value="' + esc(sl.pct) + '" inputmode="decimal" autocomplete="off" placeholder="25"></label>'
+    : '<div class="row2"><label class="fl">SALE PRICE<input data-k="price" value="' + esc(sl.price) + '" inputmode="decimal" autocomplete="off" placeholder="89.99"></label>' +
+      '<label class="fl">WAS PRICE<input data-k="was" value="' + esc(sl.was) + '" inputmode="decimal" autocomplete="off" placeholder="129.99"></label></div>';
   return '<label class="fl">HEADLINE<select data-k="headline">' + opts + '</select></label>' +
     '<label class="fl">PRODUCT NAME<input data-k="name" value="' + esc(sl.name) + '" autocomplete="off" placeholder="e.g. Used Youth Hockey Skates"></label>' +
     '<label class="fl">SKU (optional)<input data-k="sku" value="' + esc(sl.sku) + '" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>' +
-    '<div class="row2"><label class="fl">SALE PRICE<input data-k="price" value="' + esc(sl.price) + '" inputmode="decimal" autocomplete="off" placeholder="89.99"></label>' +
-    '<label class="fl">WAS PRICE<input data-k="was" value="' + esc(sl.was) + '" inputmode="decimal" autocomplete="off" placeholder="129.99"></label></div>' +
+    deal + money +
     '<div class="row2"><label class="fl">SALE STARTS<input type="date" data-k="from" value="' + esc(sl.from) + '"></label>' +
     '<label class="fl">SALE ENDS<input type="date" data-k="to" value="' + esc(sl.to) + '"></label></div>';
 };
@@ -358,9 +379,14 @@ function updateStatus() {
     state.slots.slice(0, nSlots()).forEach(function (s, i) {
       var tag = 'Sign ' + (i + 1);
       if (isEmpty(s)) { msg.push(tag + ' is empty, so it will not print (its spot stays blank).'); return; }
-      if (!fmtPrice(s.price)) msg.push('<span class="warn">' + tag + ' has no price.</span>');
-      if (s.was.trim() && num(s.was) !== null && num(s.price) !== null && !wasShown(s)) msg.push(tag + ': no WAS line, the was price is not higher than the price.');
-      if (s.price.trim() && num(s.price) === null) msg.push(tag + ': price is not a plain number, it prints as typed.');
+      if (isPercentSale(s)) {
+        if (!s.pct.trim()) msg.push('<span class="warn">' + tag + ' has no percent off.</span>');
+        else if (!fmtPct(s.pct)) msg.push('<span class="warn">' + tag + ': percent off is not a plain number.</span>');
+      } else {
+        if (!fmtPrice(s.price)) msg.push('<span class="warn">' + tag + ' has no price.</span>');
+        if (s.was.trim() && num(s.was) !== null && num(s.price) !== null && !wasShown(s)) msg.push(tag + ': no WAS line, the was price is not higher than the price.');
+        if (s.price.trim() && num(s.price) === null) msg.push(tag + ': price is not a plain number, it prints as typed.');
+      }
       if (s.sku.trim() && cleanSku(s.sku) !== s.sku.trim().toUpperCase()) msg.push(tag + ': odd characters were dropped from the SKU barcode.');
       if (s.mode === 'item' && !s.brand.trim() && !s.model.trim()) msg.push('<span class="warn">' + tag + ' has no brand or model.</span>');
       if (s.mode === 'sale' && !s.name.trim()) msg.push('<span class="warn">' + tag + ' has no product name.</span>');
@@ -387,9 +413,14 @@ function scheduleRender(tabsToo) {
   raf = requestAnimationFrame(function () { raf = 0; renderSheet(); if (wantTabs) { renderTabs(); wantTabs = false; } });
 }
 document.addEventListener('click', function (e) {
-  var t = e.target.closest('[data-slot],[data-mode],[data-act]'); if (!t) return;
+  var t = e.target.closest('[data-slot],[data-mode],[data-deal],[data-act]'); if (!t) return;
   if (t.closest('.slot')) return;
   if (t.dataset.mode) { state.slots[state.active].mode = t.dataset.mode; save(); renderForm(); renderSheet(); }
+  else if (t.dataset.deal) {
+    if (state.slots[state.active].mode !== 'sale') return;
+    state.slots[state.active].deal = t.dataset.deal === 'percent' ? 'percent' : 'price';
+    save(); renderForm(); renderSheet();
+  }
   else if (t.dataset.slot !== undefined) setActive(+t.dataset.slot);
   else if (t.dataset.act === 'addwas') { state.slots[state.active].wasOn = true; save(); renderForm(); var w = document.querySelector('[data-k=was]'); if (w) w.focus(); }
   else if (t.dataset.act === 'rmwas') { var s = state.slots[state.active]; s.wasOn = false; s.was = ''; save(); renderForm(); renderSheet(); }
@@ -461,5 +492,5 @@ try {
   catch (err2) { showErr((err2 && err2.message) || 'could not start'); }
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { try { renderSheet(); } catch (e) { showErr(e.message); } });
-window.__pias = { state: state, code128Widths: code128Widths, fmtPrice: fmtPrice, renderSheet: renderSheet, renderForm: renderForm, KEY: KEY };
+window.__pias = { state: state, code128Widths: code128Widths, fmtPrice: fmtPrice, fmtPct: fmtPct, renderSheet: renderSheet, renderForm: renderForm, KEY: KEY };
 })();
